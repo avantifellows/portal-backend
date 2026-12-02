@@ -22,7 +22,7 @@ The default academic year for student records. Defaults to `"2025-2026"` if not 
 ### AWS Integration
 
 #### `SQS_ACCESS_KEY`, `SQS_SECRET_ACCESS_KEY`
-AWS access keys that only allow for SQS actions
+Optional. AWS access keys for sending SQS messages from a local run. Leave unset on Lambda: the function sends with its own IAM role (see `templates/*.yaml`).
 
 #### `AWS_SQS_URL`
 The URL to send SQS messages for logging attendance (v1 BQ)
