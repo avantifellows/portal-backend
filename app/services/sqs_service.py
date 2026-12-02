@@ -9,12 +9,16 @@ from settings import settings
 
 class SQSService:
     def __init__(self):
-        self.sqs_client = boto3.client(
-            "sqs",
-            region_name="ap-south-1",
-            aws_access_key_id=settings.SQS_ACCESS_KEY,
-            aws_secret_access_key=settings.SQS_SECRET_ACCESS_KEY,
-        )
+        # On Lambda, SQS access comes from the function's own IAM role (see
+        # templates/*.yaml). An explicit key pair is only used when both values are
+        # set, e.g. for local runs from .env.
+        credentials = {}
+        if settings.SQS_ACCESS_KEY and settings.SQS_SECRET_ACCESS_KEY:
+            credentials = {
+                "aws_access_key_id": settings.SQS_ACCESS_KEY,
+                "aws_secret_access_key": settings.SQS_SECRET_ACCESS_KEY,
+            }
+        self.sqs_client = boto3.client("sqs", region_name="ap-south-1", **credentials)
         self.queue_url = settings.AWS_SQS_URL
 
     def send_message(self, message: AttendanceMessageSchema) -> Dict[str, Any]:
