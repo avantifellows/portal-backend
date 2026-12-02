@@ -15,14 +15,6 @@ Parameters:
     Type: String
     Description: Token to access DB Service
 
-  SqsAccessKey:
-    Type: String
-    Description: Key to send SQS messages
-
-  SqsSecretAccessKey:
-    Type: String
-    Description: Key to send SQS messages
-
   AwsSqsUrl:
     Type: String
     Description: Url to send SQS message for attendance logging
@@ -66,14 +58,23 @@ Resources:
           JWT_SECRET_KEY: !Ref JwtSecretKey
           DB_SERVICE_URL: !Ref DbServiceUrl
           DB_SERVICE_TOKEN: !Ref DbServiceToken
-          SQS_ACCESS_KEY: !Ref SqsAccessKey
-          SQS_SECRET_ACCESS_KEY: !Ref SqsSecretAccessKey
           AWS_SQS_URL: !Ref AwsSqsUrl
           OTP_SERVICE_URL: !Ref OtpServiceUrl
           SASHAKT_API_URL: !Ref SashaktApiUrl
           SASHAKT_WEBAPP_URL: !Ref SashaktWebappUrl
           SASHAKT_ADMIN_EMAIL: !Ref SashaktAdminEmail
           SASHAKT_ADMIN_PASSWORD: !Ref SashaktAdminPassword
+      # Send attendance messages with the function's own role (no stored key).
+      # The queue name is the last part of AwsSqsUrl; the permissions boundary
+      # above must also allow it.
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sqs:SendMessage
+              Resource: !Sub
+                - "arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:${QueueName}"
+                - QueueName: !Select [4, !Split ["/", !Ref AwsSqsUrl]]
       Events:
         Api:
           Type: HttpApi
