@@ -26,3 +26,13 @@ Optional. AWS access keys for sending SQS messages from a local run. Leave unset
 
 #### `AWS_SQS_URL`
 The URL to send SQS messages for logging attendance (v1 BQ)
+
+### Partner login
+
+#### `PARTNER_KEYS` *(optional)*
+JSON list of partners allowed to call `POST /partner/login`, for example
+`[{"name": "KV", "auth_group": "KVStudents", "batch_id": "KVStudents_2026_G10", "key_sha256": "<hex>"}]`.
+Store only the SHA-256 of each API key, never the key. The key decides the auth group. `batch_id` is optional: students created on their first partner login are added to it. Empty (`[]`, the default) turns partner login off.
+
+#### `PORTAL_FRONTEND_URL`
+Base URL of the portal frontend. Partner login returns `<PORTAL_FRONTEND_URL>/partner?code=...`.

@@ -3,6 +3,7 @@ from router import (
     auth,
     candidate,
     form,
+    partner,
     group_session,
     school,
     sashakt,
@@ -83,6 +84,7 @@ app.include_router(auth_group.router)
 app.include_router(auth.router)
 app.include_router(form.router)
 app.include_router(group_session.router)
+app.include_router(partner.router)
 app.include_router(school.router)
 app.include_router(sashakt.router)
 app.include_router(session_occurrence.router)
