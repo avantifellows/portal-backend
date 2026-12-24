@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, HTTPException, Request
 import requests
 import db_http
@@ -10,6 +12,14 @@ router = APIRouter(prefix="/session-occurrence", tags=["Session Occurrence"])
 session_db_url = settings.db_url + "/session/"
 session_occurrence_db_url = settings.db_url + "/session-occurrence/"
 logger = get_logger()
+
+LIVE_CLASS_PLATFORMS = {"meet", "zoom", "youtube"}
+LIVE_CLASS_EARLY_OPEN = timedelta(minutes=15)
+IST_OFFSET = timedelta(hours=5, minutes=30)
+
+
+def _ist_iso(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @router.get("/", response_model=SessionResponse)
@@ -68,7 +78,13 @@ async def get_session_occurrence_data(request: Request):
     logger.info(f"Retrieved session data for session {session_id}")
 
     # Now check for active occurrences
-    query_params["is_start_time"] = "active"
+    if session_data.get("platform") in LIVE_CLASS_PLATFORMS:
+        # db-service stores occurrence times as IST wall-clock; the "Z" is nominal.
+        now_ist = datetime.now(timezone.utc) + IST_OFFSET
+        query_params["start_time_lte"] = _ist_iso(now_ist + LIVE_CLASS_EARLY_OPEN)
+        query_params["end_time_gte"] = _ist_iso(now_ist)
+    else:
+        query_params["is_start_time"] = "active"
     try:
         response = db_http.get(
             session_occurrence_db_url,
