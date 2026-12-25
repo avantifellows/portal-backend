@@ -94,8 +94,13 @@ app.include_router(user.router)
 
 
 @app.get("/")
-def index():
+async def index():
     return "Welcome to Portal!"
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
 
 
 handler = Mangum(app)
