@@ -15,7 +15,11 @@ permissions:
   id-token: write
 
 jobs:
+  ci:
+    uses: ./.github/workflows/CI.yml
+
   ecs:
+    needs: ci
     uses: ./.github/workflows/deploy_ecs.yml
     with:
       environment: prod
