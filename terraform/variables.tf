@@ -36,6 +36,12 @@ variable "alb_https_listener_arn" {
   default = "arn:aws:elasticloadbalancing:ap-south-1:111766607077:listener/app/af-load-balancer/8c412f577b269ab0/5b6cfc3f4677e5c4"
 }
 
+variable "sqs_queue_name" {
+  type        = string
+  default     = "EventQueue"
+  description = "Attendance queue; must be the queue in the secret's AWS_SQS_URL."
+}
+
 variable "app_port" {
   type    = number
   default = 8080

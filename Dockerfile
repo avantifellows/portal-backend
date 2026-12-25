@@ -20,4 +20,9 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# --no-access-log: sign-in details are in query strings; main.py logs method and path instead.
+# --timeout-keep-alive: must outlast the shared ALB's 4000 s idle timeout, or the ALB reuses
+# a connection we just closed and the student gets a 502.
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080", \
+     "--proxy-headers", "--forwarded-allow-ips", "*", \
+     "--no-access-log", "--timeout-keep-alive", "4100"]

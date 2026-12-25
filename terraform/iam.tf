@@ -43,3 +43,30 @@ resource "aws_iam_role_policy" "task_execution" {
   role   = aws_iam_role.task_execution.id
   policy = data.aws_iam_policy_document.task_execution.json
 }
+
+# What the app itself may do at runtime: send attendance messages and count failed logins.
+resource "aws_iam_role" "task" {
+  name               = "portal-backend-${var.environment}-task-role"
+  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
+}
+
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "task" {
+  statement {
+    sid       = "SendAttendance"
+    actions   = ["sqs:SendMessage"]
+    resources = ["arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:${var.sqs_queue_name}"]
+  }
+  statement {
+    sid       = "CountLoginAttempts"
+    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.login_attempts.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "task" {
+  name   = "app"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task.json
+}

@@ -96,12 +96,12 @@ app.include_router(user.router)
 
 
 @app.get("/")
-def index():
+async def index():
     return "Welcome to Portal!"
 
 
 @app.get("/health")
-def health():
+async def health():
     return {"status": "ok"}
 
 

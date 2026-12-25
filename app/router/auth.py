@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from models import AttendanceMessageSchema, LaunchTokenRequest
 from services.token_service import (
@@ -23,7 +24,9 @@ LAUNCH_SOURCE = re.compile(r"^gurukul-[a-z]+$")
 security = HTTPBearer()
 
 
-def verify_jwt(credentials: HTTPAuthorizationCredentials = Depends(security)):
+# The token routes never call db-service. They are async so that a slow db-service,
+# which fills the thread pool, cannot hold up token checks for students mid-test.
+async def verify_jwt(credentials: HTTPAuthorizationCredentials = Depends(security)):
     try:
         payload = jwt.decode(
             credentials.credentials,
@@ -39,11 +42,11 @@ def verify_jwt(credentials: HTTPAuthorizationCredentials = Depends(security)):
 
 
 @router.get("/")
-def index():
+async def index():
     return "Portal Authentication!"
 
 
-def require_session(payload: dict = Depends(verify_jwt)) -> dict:
+async def require_session(payload: dict = Depends(verify_jwt)) -> dict:
     """Any live access token (not a refresh token or a launch token)."""
     if (
         payload.get("type") == "refresh"
@@ -53,7 +56,7 @@ def require_session(payload: dict = Depends(verify_jwt)) -> dict:
     return payload
 
 
-def require_validated_session(payload: dict = Depends(require_session)) -> dict:
+async def require_validated_session(payload: dict = Depends(require_session)) -> dict:
     """An access token whose login was fully verified (OTP done, not a testing id)."""
     if not payload.get("user_validated", True):
         raise HTTPException(status_code=401, detail="Session not validated")
@@ -65,7 +68,7 @@ def session_user_id(payload: dict) -> str:
 
 
 @router.post("/launch-token")
-def create_launch_token(
+async def create_launch_token(
     request: LaunchTokenRequest, payload: dict = Depends(require_session)
 ):
     if not is_launch_allowed(payload):
@@ -77,7 +80,7 @@ def create_launch_token(
         )
     token = issue_launch_token(payload, request.audience)
     if request.source and LAUNCH_SOURCE.match(request.source):
-        record_launch(payload, request)
+        await run_in_threadpool(record_launch, payload, request)
     return {"access_token": token, "session_mode": LAUNCH_SESSION_MODE}
 
 
@@ -99,7 +102,7 @@ def record_launch(payload: dict, request: LaunchTokenRequest) -> None:
 
 
 @router.post("/refresh-token")
-def refresh_token(payload: dict = Depends(verify_jwt)):
+async def refresh_token(payload: dict = Depends(verify_jwt)):
     if payload.get("type") != "refresh":
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
@@ -118,11 +121,11 @@ def refresh_token(payload: dict = Depends(verify_jwt)):
 
 
 @router.get("/verify")
-def verify_token(payload: dict = Depends(verify_jwt)):
+async def verify_token(payload: dict = Depends(verify_jwt)):
     current_user = payload.get("sub")
     return {"id": current_user, "data": payload}
 
 
 @router.delete("/logout")
-def logout(payload: dict = Depends(verify_jwt)):
+async def logout(payload: dict = Depends(verify_jwt)):
     return {"message": "Successful logout"}
