@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock
+
 from router import auth, sashakt, user_session
 
 
@@ -16,7 +18,9 @@ def test_verify_and_refresh(client, bearer):
 
 def test_launch_token_from_session_only(client, bearer, monkeypatch):
     sent = []
-    monkeypatch.setattr(auth.sqs_service, "send_message", sent.append)
+    monkeypatch.setattr(
+        auth.sqs_service, "send_message", AsyncMock(side_effect=sent.append)
+    )
     body = {"audience": "quiz", "source": "gurukul-tests", "target": "abc"}
 
     ok = client.post("/auth/launch-token", json=body, headers=bearer())
@@ -30,7 +34,9 @@ def test_launch_token_from_session_only(client, bearer, monkeypatch):
 
 def test_send_message_uses_the_session_student(client, bearer, monkeypatch):
     sent = []
-    monkeypatch.setattr(user_session.sqs_service, "send_message", sent.append)
+    monkeypatch.setattr(
+        user_session.sqs_service, "send_message", AsyncMock(side_effect=sent.append)
+    )
     body = dict.fromkeys(
         ["type", "platform", "platform_id", "auth_type", "auth_group", "user_type"], "x"
     )
