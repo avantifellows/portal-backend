@@ -82,4 +82,6 @@ export TF_VAR_cloudflare_api_token=...   # scoped token: Zone > DNS > Edit
 terraform apply -var cloudflare_zone_id=<zone id> -var name=staging-portal-backend
 ```
 
-By default the record points at the ALB. To put the same name on API Gateway first (step 1 of `docs/move-to-ecs.md`), add `-var target=<api gateway domain>`; cutover is applying again without `target`. Prod uses `dns-prod` as the state key and `-var name=portal-backend`.
+By default the record points at the ALB (ECS).
+
+For prod, use `portal-backend/dns-prod/terraform.tfstate` and `-var-file=prod.tfvars`. While `on_lambda = true` the name goes to the Lambda. Set it to `false` and apply to move everyone to ECS; set it back to undo. Either takes about a minute, plus a few for browsers that remember the old answer. Once the Lambda is gone, remove `lambda_api_id` and `on_lambda`.
