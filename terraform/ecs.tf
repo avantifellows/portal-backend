@@ -119,3 +119,23 @@ resource "aws_appautoscaling_policy" "cpu" {
     }
   }
 }
+
+# CPU stays low while requests wait on a slow db-service, so also scale on traffic.
+resource "aws_appautoscaling_policy" "requests" {
+  name               = "requests-per-task"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.this.resource_id
+  scalable_dimension = aws_appautoscaling_target.this.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.this.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    target_value       = var.requests_per_task_target
+    scale_in_cooldown  = 300
+    scale_out_cooldown = 60
+
+    predefined_metric_specification {
+      predefined_metric_type = "ALBRequestCountPerTarget"
+      resource_label         = "${data.aws_lb.shared.arn_suffix}/${aws_lb_target_group.this.arn_suffix}"
+    }
+  }
+}

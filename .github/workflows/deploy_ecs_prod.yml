@@ -1,0 +1,24 @@
+name: Deploy to ECS (prod)
+
+# Same trigger as the Lambda deploy, so both always run the same code.
+on:
+  push:
+    branches: ["release"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ecs-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ecs:
+    uses: ./.github/workflows/deploy_ecs.yml
+    with:
+      environment: prod
+      github_environment: Production
+      service_host: portal-backend.avantifellows.org
+      ref: ${{ github.sha }}
