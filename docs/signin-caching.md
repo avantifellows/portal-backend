@@ -51,6 +51,10 @@ On Lambda an in-process cache only lives as long as a warm instance, so it helps
 - Editing an auth group's `input_schema` shows up within 5 minutes.
 - A cache error falls through to db-service, never fails the request.
 
+## Status
+
+In place for auth groups (5 min), a session's auth group (60 s), sessions (60 s, only while `is_active`, so enabling a session is immediate and disabling one takes up to a minute) and school lists (30 min). See `app/ttl_cache.py`. It is in-process, not Redis: measured on prod logs from December, repeat lookups are frequent enough during a test that each worker's own copy is nearly always warm.
+
 ## Beyond sign-in
 
 The same idea applies to a few other paths. From the prod logs of the Punjab test morning and afdb:

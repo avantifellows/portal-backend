@@ -1,0 +1,26 @@
+name: Deploy to ECS (staging)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or SHA to deploy. Defaults to the branch the workflow is run from."
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-ecs-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ecs:
+    uses: ./.github/workflows/deploy_ecs.yml
+    with:
+      environment: staging
+      github_environment: Staging
+      service_host: staging-portal-backend.avantifellows.org
+      ref: ${{ inputs.ref || github.ref }}

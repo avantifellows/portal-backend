@@ -160,3 +160,14 @@ static/admin/*
 zappa_settings.json
 
 templates/staging-test.yaml
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform/envs/*.tfvars
+
+# terraform plan files can contain secret variable values
+*.plan
+tfplan

@@ -30,6 +30,9 @@ class Settings(BaseModel):
     SASHAKT_ADMIN_EMAIL: str = os.environ.get("SASHAKT_ADMIN_EMAIL", "")
     SASHAKT_ADMIN_PASSWORD: str = os.environ.get("SASHAKT_ADMIN_PASSWORD", "")
 
+    # Set only where the table exists (ECS); empty turns the login limit off.
+    LOGIN_ATTEMPTS_TABLE: str = os.environ.get("LOGIN_ATTEMPTS_TABLE", "")
+
     # Business logic configuration
     DEFAULT_ACADEMIC_YEAR: str = os.environ.get("DEFAULT_ACADEMIC_YEAR", "2025-2026")
 

@@ -7,6 +7,7 @@ os.environ.update(
     DB_SERVICE_TOKEN="test-token",
     AWS_SQS_URL="http://sqs.invalid/queue",
     AWS_DEFAULT_REGION="ap-south-1",
+    LOGIN_ATTEMPTS_TABLE="",
 )
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 
@@ -15,6 +16,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import db_http  # noqa: E402
 from main import app  # noqa: E402
+from services import auth_group_service, school_service, session_service  # noqa: E402
 from services.token_service import issue_session_tokens  # noqa: E402
 
 
@@ -50,6 +52,13 @@ class FakeDb:
 def db(monkeypatch):
     fake = FakeDb()
     monkeypatch.setattr(db_http, "get", fake.get)
+    for cache in (
+        auth_group_service._groups,
+        auth_group_service._session_groups,
+        session_service._sessions,
+        school_service._school_lists,
+    ):
+        cache.clear()
     return fake
 
 
