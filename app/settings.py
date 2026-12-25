@@ -29,6 +29,11 @@ class Settings(BaseModel):
     SASHAKT_WEBAPP_URL: str = os.environ.get("SASHAKT_WEBAPP_URL", "")
     SASHAKT_ADMIN_EMAIL: str = os.environ.get("SASHAKT_ADMIN_EMAIL", "")
     SASHAKT_ADMIN_PASSWORD: str = os.environ.get("SASHAKT_ADMIN_PASSWORD", "")
+    # Partner login (see services/partner_service.py): a JSON list of partners,
+    # each with the SHA-256 of its API key. Empty means partner login is off.
+    PARTNER_KEYS: str = os.environ.get("PARTNER_KEYS", "[]")
+    # Base URL of the portal frontend; partner login links point at its /partner page.
+    PORTAL_FRONTEND_URL: str = os.environ.get("PORTAL_FRONTEND_URL", "")
 
     # Business logic configuration
     DEFAULT_ACADEMIC_YEAR: str = os.environ.get("DEFAULT_ACADEMIC_YEAR", "2025-2026")

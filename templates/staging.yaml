@@ -39,6 +39,12 @@ Parameters:
     Type: String
     Description: Sashakt admin password used to authenticate external provisioning
 
+  PartnerKeys:
+    Type: String
+    # Staging only: the KV demo partner. Hashes, not keys, so safe to commit.
+    Default: '[{"name":"KV","auth_group":"KVStudents","batch_id":"KVStudents_2026_G10","key_sha256":"62b40fa55fd02d2494ca528c13d58ae42a902942bc7018b4253e76a29d5839bf"}]'
+    Description: JSON list of partners for /partner/login, each with the SHA-256 of its API key (not the key itself)
+
 Globals:
   Function:
     PermissionsBoundary: !Sub "arn:aws:iam::${AWS::AccountId}:policy/portal-backend-staging-lambda-boundary"
@@ -64,6 +70,8 @@ Resources:
           SASHAKT_WEBAPP_URL: !Ref SashaktWebappUrl
           SASHAKT_ADMIN_EMAIL: !Ref SashaktAdminEmail
           SASHAKT_ADMIN_PASSWORD: !Ref SashaktAdminPassword
+          PORTAL_FRONTEND_URL: "https://staging-auth.avantifellows.org"
+          PARTNER_KEYS: !Ref PartnerKeys
       # Send attendance messages with the function's own role (no stored key).
       # The queue name is the last part of AwsSqsUrl; the permissions boundary
       # above must also allow it.
