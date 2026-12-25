@@ -104,5 +104,24 @@ def validate_and_build_query_params(data, valid_query_params):
     return query_params
 
 
+LOGGABLE_PARAMS = {
+    "id",
+    "code",
+    "student_id",
+    "apaar_id",
+    "teacher_id",
+    "candidate_id",
+    "user_id",
+    "session_id",
+    "auth_group",
+    "auth_group_id",
+}
+
+
+def loggable(params: Dict[str, Any]) -> Dict[str, Any]:
+    """Params with personal details (birth date, phone, OTP, name...) hidden."""
+    return {k: v if k in LOGGABLE_PARAMS else "***" for k, v in params.items()}
+
+
 def db_request_token():
     return {"Authorization": f"Bearer {settings.TOKEN}"}

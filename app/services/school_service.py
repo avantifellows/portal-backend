@@ -6,6 +6,7 @@ from logger_config import get_logger
 from routes import school_db_url
 from helpers import (
     db_request_token,
+    loggable,
     is_response_valid,
     safe_get_first_item,
     is_response_empty,
@@ -304,7 +305,9 @@ def verify_school_comprehensive(
     code: str, query_params: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Comprehensive school verification returning canonical identifiers."""
-    logger.info(f"Verifying school with code: {code} and params: {query_params}")
+    logger.info(
+        f"Verifying school with code: {code} and params: {loggable(query_params)}"
+    )
     group = resolve_verified_auth_group(
         query_params.get("auth_group"), query_params.get("auth_group_id")
     )

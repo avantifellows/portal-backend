@@ -44,8 +44,11 @@ def index():
 
 
 def require_session(payload: dict = Depends(verify_jwt)) -> dict:
-    """Any live access token (not a refresh token)."""
-    if payload.get("type") == "refresh":
+    """Any live access token (not a refresh token or a launch token)."""
+    if (
+        payload.get("type") == "refresh"
+        or payload.get("session_mode") == LAUNCH_SESSION_MODE
+    ):
         raise HTTPException(status_code=401, detail="Access token required")
     return payload
 

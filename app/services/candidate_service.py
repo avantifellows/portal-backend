@@ -6,6 +6,7 @@ from logger_config import get_logger
 from routes import candidate_db_url
 from helpers import (
     db_request_token,
+    loggable,
     is_response_valid,
     safe_get_first_item,
     validate_and_build_query_params,
@@ -41,7 +42,7 @@ def get_candidates(**params) -> Optional[Dict[str, Any]]:
         k: v for k, v in params.items() if v is not None and k in CANDIDATE_QUERY_PARAMS
     }
 
-    logger.info(f"Fetching candidates with params: {query_params}")
+    logger.info(f"Fetching candidates with params: {loggable(query_params)}")
 
     response = db_http.get(
         candidate_db_url, params=query_params, headers=db_request_token()
@@ -182,7 +183,9 @@ def verify_candidate_comprehensive(
     candidate_id: str, query_params: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Comprehensive candidate verification returning identifiers."""
-    logger.info(f"Verifying candidate: {candidate_id} with params: {query_params}")
+    logger.info(
+        f"Verifying candidate: {candidate_id} with params: {loggable(query_params)}"
+    )
 
     group = resolve_verified_auth_group(
         query_params.get("auth_group"), query_params.get("auth_group_id")
