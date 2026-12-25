@@ -7,7 +7,6 @@ from router import (
     school,
     sashakt,
     session_occurrence,
-    abtest,
     student,
     teacher,
     user_session,
@@ -41,7 +40,8 @@ async def log_requests(request: Request, call_next):
     process_time = (time.time() - start_time) * 1000
     formatted_process_time = "{0:.2f}".format(process_time)
     logger.info(
-        f"rid={idem} completed_in={formatted_process_time}ms status_code={response.status_code}"
+        f"rid={idem} method={request.method} path={request.url.path} "
+        f"completed_in={formatted_process_time}ms status_code={response.status_code}"
     )
 
     return response
@@ -86,7 +86,6 @@ app.include_router(group_session.router)
 app.include_router(school.router)
 app.include_router(sashakt.router)
 app.include_router(session_occurrence.router)
-app.include_router(abtest.router)
 app.include_router(student.router)
 app.include_router(teacher.router)
 app.include_router(candidate.router)
