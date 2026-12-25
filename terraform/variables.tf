@@ -59,7 +59,7 @@ variable "memory" {
 
 variable "web_concurrency" {
   type    = string
-  default = "4"
+  default = "2"
 }
 
 variable "image_tag" {
@@ -89,6 +89,6 @@ variable "cpu_target" {
 
 variable "requests_per_task_target" {
   type        = number
-  default     = 5000
-  description = "Requests a minute per task. One task handled about 10,000 (1,400 sign-ins) in the load test."
+  default     = 10000
+  description = "Requests a minute per task. In the load test one task was full at about 26,000 (2,800 sign-ins)."
 }
