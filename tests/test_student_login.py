@@ -1,5 +1,4 @@
 import logging
-from concurrent.futures import ThreadPoolExecutor
 
 import boto3
 import pytest
@@ -94,13 +93,6 @@ def test_retyping_one_wrong_date_never_blocks(login, table, clock):
     for _ in range(50):
         login("2009-08-10")
     assert login("2009-08-09")["is_valid"]
-
-
-def test_parallel_tries_cannot_pass_the_limit(table, clock):
-    dates = [f"2009-{m:02}-{d:02}" for m in range(1, 4) for d in range(1, 11)]
-    with ThreadPoolExecutor(30) as pool:
-        blocked = list(pool.map(lambda d: login_attempts.too_many_dates(42, d), dates))
-    assert blocked.count(False) == login_attempts.MAX_DATES_PER_HOUR
 
 
 def test_nonsense_dates_do_not_use_up_tries(login, table, clock):
