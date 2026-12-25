@@ -4,7 +4,7 @@ import db_http
 from typing import Dict, Any, Optional
 from logger_config import get_logger
 from routes import user_db_url
-from helpers import db_request_token, is_response_valid, is_response_empty
+from helpers import db_request_token, loggable, is_response_valid, is_response_empty
 from mapping import USER_QUERY_PARAMS
 
 logger = get_logger()
@@ -17,7 +17,7 @@ def get_users(**params) -> Optional[Dict[str, Any]]:
         k: v for k, v in params.items() if v is not None and k in USER_QUERY_PARAMS
     }
 
-    logger.info(f"Fetching users with params: {query_params}")
+    logger.info(f"Fetching users with params: {loggable(query_params)}")
 
     response = db_http.get(user_db_url, params=query_params, headers=db_request_token())
 

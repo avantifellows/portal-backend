@@ -9,6 +9,7 @@ from logger_config import get_logger
 from routes import student_db_url
 from helpers import (
     db_request_token,
+    loggable,
     is_response_valid,
     is_response_empty,
 )
@@ -173,7 +174,7 @@ def get_students(**params) -> Optional[Dict[str, Any]]:
         k: v for k, v in params.items() if v is not None and k in valid_params
     }
 
-    logger.info(f"Fetching students with params: {query_params}")
+    logger.info(f"Fetching students with params: {loggable(query_params)}")
 
     response = db_http.get(
         student_db_url, params=query_params, headers=db_request_token()
@@ -612,7 +613,9 @@ async def verify_student_comprehensive(query_params: Dict[str, Any]) -> Dict[str
     if not student_id and phone:
         student_id = phone
 
-    logger.info(f"Verifying student: {student_id} with params: {query_params}")
+    logger.info(
+        f"Verifying student: {student_id} with params: {loggable(query_params)}"
+    )
 
     group = resolve_verified_auth_group(query_params.get("auth_group"), auth_group_id)
     auth_group_name = group.get("name") if group else None

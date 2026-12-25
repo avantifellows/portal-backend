@@ -19,7 +19,9 @@ async def error_handling_middleware(request: Request, call_next):
         # Re-raise HTTP exceptions as they are already handled
         raise
     except requests.exceptions.ConnectionError as e:
-        logger.error(f"Database connection error for {request.url}: {str(e)}")
+        logger.error(
+            f"Database connection error for {request.url.path}: {type(e).__name__}"
+        )
         return JSONResponse(
             status_code=503,
             content={
@@ -28,7 +30,9 @@ async def error_handling_middleware(request: Request, call_next):
             },
         )
     except requests.exceptions.Timeout as e:
-        logger.error(f"Database timeout error for {request.url}: {str(e)}")
+        logger.error(
+            f"Database timeout error for {request.url.path}: {type(e).__name__}"
+        )
         return JSONResponse(
             status_code=504,
             content={
@@ -37,7 +41,7 @@ async def error_handling_middleware(request: Request, call_next):
             },
         )
     except IndexError as e:
-        logger.error(f"Index error for {request.url}: {str(e)}")
+        logger.error(f"Index error for {request.url.path}: {str(e)}")
         logger.error(f"Traceback: {traceback.format_exc()}")
         return JSONResponse(
             status_code=404,
@@ -47,7 +51,7 @@ async def error_handling_middleware(request: Request, call_next):
             },
         )
     except KeyError as e:
-        logger.error(f"Key error for {request.url}: {str(e)}")
+        logger.error(f"Key error for {request.url.path}: {str(e)}")
         logger.error(f"Traceback: {traceback.format_exc()}")
         return JSONResponse(
             status_code=400,
@@ -57,7 +61,7 @@ async def error_handling_middleware(request: Request, call_next):
             },
         )
     except Exception as e:
-        logger.error(f"Unexpected error for {request.url}: {str(e)}")
+        logger.error(f"Unexpected error for {request.url.path}: {str(e)}")
         logger.error(f"Traceback: {traceback.format_exc()}")
         return JSONResponse(
             status_code=500,
