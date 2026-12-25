@@ -6,6 +6,7 @@ from logger_config import get_logger
 from routes import teacher_db_url
 from helpers import (
     db_request_token,
+    loggable,
     is_response_valid,
     safe_get_first_item,
     is_response_empty,
@@ -42,7 +43,7 @@ def get_teachers(**params) -> Optional[Dict[str, Any]]:
         k: v for k, v in params.items() if v is not None and k in TEACHER_QUERY_PARAMS
     }
 
-    logger.info(f"Fetching teachers with params: {query_params}")
+    logger.info(f"Fetching teachers with params: {loggable(query_params)}")
 
     response = db_http.get(
         teacher_db_url, params=query_params, headers=db_request_token()
@@ -224,7 +225,9 @@ def verify_teacher_comprehensive(
     teacher_id: str, query_params: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Comprehensive teacher verification returning identifiers."""
-    logger.info(f"Verifying teacher: {teacher_id} with params: {query_params}")
+    logger.info(
+        f"Verifying teacher: {teacher_id} with params: {loggable(query_params)}"
+    )
 
     group = resolve_verified_auth_group(
         query_params.get("auth_group"), query_params.get("auth_group_id")
