@@ -60,7 +60,7 @@ data "aws_iam_policy_document" "task" {
   }
   statement {
     sid       = "CountLoginAttempts"
-    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+    actions   = ["dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.login_attempts.arn]
   }
 }

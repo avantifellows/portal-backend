@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from models import AttendanceMessageSchema, LaunchTokenRequest
 from services.token_service import (
@@ -10,6 +9,8 @@ from services.token_service import (
     issue_launch_token,
 )
 from services.sqs_service import sqs_service
+from concurrent.futures import ThreadPoolExecutor
+import asyncio
 import datetime
 import jwt
 import os
@@ -20,6 +21,10 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 # Callers that launch directly, without a portal visit, name themselves so the
 # launch lands in the attendance log. The portal logs its own launches.
 LAUNCH_SOURCE = re.compile(r"^gurukul-[a-z]+$")
+
+# Own threads, so launches don't queue behind slow db-service calls.
+_launch_log = ThreadPoolExecutor(max_workers=8, thread_name_prefix="launch-log")
+LAUNCH_LOG_WAIT_SECONDS = 2
 
 security = HTTPBearer()
 
@@ -80,7 +85,12 @@ async def create_launch_token(
         )
     token = issue_launch_token(payload, request.audience)
     if request.source and LAUNCH_SOURCE.match(request.source):
-        await run_in_threadpool(record_launch, payload, request)
+        # Lambda freezes after the response, so give the send a moment to finish.
+        # The launch goes ahead either way; a send still running is not cancelled.
+        send = asyncio.get_running_loop().run_in_executor(
+            _launch_log, record_launch, payload, request
+        )
+        await asyncio.wait({send}, timeout=LAUNCH_LOG_WAIT_SECONDS)
     return {"access_token": token, "session_mode": LAUNCH_SESSION_MODE}
 
 

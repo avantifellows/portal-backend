@@ -1,6 +1,9 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
+import boto3
 import pytest
+from moto import mock_aws
 
 from services import login_attempts
 from settings import settings
@@ -11,26 +14,6 @@ STUDENT = {
     "student_id": "111",
     "user": {"id": 42, "date_of_birth": "2009-08-09"},
 }
-
-
-class FakeTable:
-    def __init__(self):
-        self.items = {}
-
-    def get_item(self, Key):
-        item = self.items.get(Key["id"])
-        return {"Item": item} if item else {}
-
-    def update_item(
-        self,
-        Key,
-        UpdateExpression,
-        ExpressionAttributeNames,
-        ExpressionAttributeValues,
-    ):
-        item = self.items.setdefault(Key["id"], {})
-        for name in ExpressionAttributeNames.values():
-            item.setdefault(name, set()).update(ExpressionAttributeValues[":d"])
 
 
 class BrokenTable:
@@ -58,15 +41,23 @@ def login(client, db):
 
 @pytest.fixture
 def table(monkeypatch):
-    fake = FakeTable()
-    monkeypatch.setattr(settings, "LOGIN_ATTEMPTS_TABLE", "t")
-    monkeypatch.setattr(login_attempts, "_get_table", lambda: fake)
-    return fake
+    for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(name, "test")
+    with mock_aws():
+        made = boto3.resource("dynamodb", region_name="ap-south-1").create_table(
+            TableName="t",
+            KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
+            AttributeDefinitions=[{"AttributeName": "id", "AttributeType": "S"}],
+            BillingMode="PAY_PER_REQUEST",
+        )
+        monkeypatch.setattr(settings, "LOGIN_ATTEMPTS_TABLE", "t")
+        monkeypatch.setattr(login_attempts, "_table", None)
+        yield made
 
 
 @pytest.fixture
 def clock(monkeypatch):
-    now = [1_800_000_000 // 86400 * 86400]
+    now = [1_800_000_000 // 86400 * 86400 - 19800]  # midnight IST
     monkeypatch.setattr(login_attempts.time, "time", lambda: now[0])
     return now
 
@@ -105,9 +96,30 @@ def test_retyping_one_wrong_date_never_blocks(login, table, clock):
     assert login("2009-08-09")["is_valid"]
 
 
-def test_table_holds_no_ids_or_dates(login, table, clock):
-    login("2009-08-10")
-    assert "42:" not in str(table.items) and "2009" not in str(table.items)
+def test_parallel_tries_cannot_pass_the_limit(table, clock):
+    dates = [f"2009-{m:02}-{d:02}" for m in range(1, 4) for d in range(1, 11)]
+    with ThreadPoolExecutor(30) as pool:
+        blocked = list(pool.map(lambda d: login_attempts.too_many_dates(42, d), dates))
+    assert blocked.count(False) == login_attempts.MAX_DATES_PER_HOUR
+
+
+def test_nonsense_dates_do_not_use_up_tries(login, table, clock):
+    for i in range(30):
+        login(f"junk{i}")
+    assert login("2009-08-09")["is_valid"]
+
+
+def test_stored_row_and_unlocking(login, table, clock):
+    for day in range(10, 20):
+        login(f"2009-01-{day}")
+    assert login("2009-08-09")["too_many_attempts"]
+
+    (row,) = table.scan()["Items"]
+    assert row["id"] == "42:2027-01-15" and row["expires_at"] == clock[0] + 172800
+    assert "2009" not in str(row)
+
+    table.delete_item(Key={"id": row["id"]})
+    assert login("2009-08-09")["is_valid"]
 
 
 def test_login_works_when_the_table_is_down(login, monkeypatch):

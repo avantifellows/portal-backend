@@ -3,7 +3,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi import HTTPException
 
+import ttl_cache
 from conftest import Response
 from services.school_service import get_dependant_field_mapping_for_auth_group
 from ttl_cache import TTLCache
@@ -55,6 +57,59 @@ def test_waiting_threads_get_the_loaders_error():
         for f in (first, second):
             with pytest.raises(RuntimeError):
                 f.result()
+
+
+def test_old_value_is_used_while_db_service_fails(monkeypatch):
+    def fail(status):
+        def load():
+            raise HTTPException(status_code=status, detail="x")
+
+        return load
+
+    cache = TTLCache(0.01)
+    cache.get("k", lambda: "old")
+    time.sleep(0.02)
+    assert cache.get("k", fail(500)) == "old"
+    assert cache.get("k", lambda: "new") == "new"
+
+    time.sleep(0.02)
+    with pytest.raises(HTTPException):
+        cache.get("k", fail(404))
+    with pytest.raises(HTTPException):
+        cache.get("k", fail(500))
+
+    cache.get("k", lambda: "old")
+    monkeypatch.setattr(ttl_cache, "STALE_SECONDS", 0)
+    time.sleep(0.02)
+    with pytest.raises(HTTPException):
+        cache.get("k", fail(500))
+
+
+def test_nobody_waits_for_a_slow_reload():
+    cache, started, finish = TTLCache(0.01), threading.Event(), threading.Event()
+    cache.get("k", lambda: "old")
+    time.sleep(0.02)
+
+    def slow():
+        started.set()
+        finish.wait(5)
+        return "new"
+
+    with ThreadPoolExecutor(1) as pool:
+        reload = pool.submit(cache.get, "k", slow)
+        started.wait()
+        assert cache.get("k", lambda: "never") == "old"
+        finish.set()
+        assert reload.result() == "new"
+
+
+def test_a_session_switched_off_is_not_served_again():
+    cache = TTLCache(0.01)
+    cache.get("k", lambda: "on")
+    time.sleep(0.02)
+    assert cache.get("k", lambda: None) is None
+    with pytest.raises(ValueError):
+        cache.get("k", lambda: int("x"))
 
 
 def test_auth_group_lookups(client, db):
