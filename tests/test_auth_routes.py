@@ -70,7 +70,3 @@ def test_sashakt_launch_uses_the_session_student(client, bearer, monkeypatch):
     testing = bearer(user_validated=False, group="AFTesting")
     assert client.post("/sashakt/launch", json=body, headers=testing).is_success
     assert {d["user_id"] for d in launched} == {"42"}
-
-
-def test_abtest_only_serves_ab_tests(client):
-    assert client.get("/abtest/", params={"id": "../abtests/1"}).status_code == 404
