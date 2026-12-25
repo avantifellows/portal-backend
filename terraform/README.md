@@ -5,7 +5,7 @@ ECS Fargate service for portal-backend behind the shared ALB (`af-load-balancer`
 ## Layout
 
 - `main.tf`, `backend.tf`, `variables.tf`, `outputs.tf`: provider, S3 backend (key given at init), inputs.
-- `ecr.tf`, `ecs.tf`, `alb.tf`, `security.tf`, `iam.tf`, `logs.tf`, `secrets.tf`, `dynamodb.tf`: the AWS resources. The ALB, VPC and wildcard cert already exist; we only add a target group and a listener rule.
+- `ecr.tf`, `ecs.tf`, `alb.tf`, `security.tf`, `iam.tf`, `logs.tf`, `secrets.tf`, `dynamodb.tf`, `deploy_role.tf`: the AWS resources. The ALB, VPC and wildcard cert already exist; we only add a target group and a listener rule.
 - `envs/staging.tfvars`, `envs/prod.tfvars`: non-secret values (hostname, listener priority, capacity).
 - `dns/`: a separate root that owns the Cloudflare CNAME for the hostname. Kept apart because pointing the name at the ALB is the cutover step.
 
@@ -42,12 +42,18 @@ For prod use `portal-backend/prod/terraform.tfstate` and `envs/prod.tfvars`.
 
 ## First-time order
 
-The service defaults are `desired_count = 2` / `min_capacity = 2` (neither tfvars file overrides them). For a new environment, set both to `0` in its tfvars for the first apply, so no task starts before there is an image and a filled secret.
+`prod.tfvars` starts with `desired_count` and `min_capacity` at `0`, so no task starts before there is an image and a filled secret. Do the same for any new environment.
 
-1. Apply. This creates the empty secret, among everything else.
+1. Apply. This creates everything, including the empty secret and the deploy role.
 2. Fill the secret (see "Secrets"). Tasks can't start until it has every key.
 3. Run the deploy workflow to build and push the first image.
-4. Raise `min_capacity` and `desired_count` in the tfvars in a reviewed change and apply.
+4. Raise `min_capacity` in the tfvars in a reviewed change and apply. Autoscaling brings the service up to it.
+
+For prod, do steps 1 and 2 before merging anything to `release`: that merge runs the ECS prod deploy, which needs both.
+
+## Scaling
+
+Tasks are added when either average CPU passes `cpu_target` or requests per task pass `requests_per_task_target` a minute, and removed only when both are low. The second rule matters when db-service is slow: requests pile up while CPU stays low. Before a very large test, raise `min_capacity` ahead of time, since new tasks take a minute or two.
 
 ## Changing a value or the container
 
@@ -63,9 +69,9 @@ Tasks read the secret when they start. So until the redeploy, tasks started by a
 
 ## How the deploy workflow reads the task definition
 
-`deploy_ecs_staging.yml` has no `ecs:DescribeTaskDefinition`, because that permission can't be limited to one family and would expose every task definition in the account. Instead it reads `aws_ecs_task_definition.this` and the `alb_dns_name` output from `s3://111766607077-dbservice-test-terraform-state/portal-backend/staging/terraform.tfstate`, swaps in the new image, registers it and updates the service. It fails without printing anything if the state has plain-text env vars other than the three above, or secrets outside `portal-backend/staging/app`.
+`deploy_ecs_staging.yml` (manual) and `deploy_ecs_prod.yml` (on `release`, after CI passes) both call `deploy_ecs.yml`, which has no `ecs:DescribeTaskDefinition`, because that permission can't be limited to one family and would expose every task definition in the account. Instead it reads `aws_ecs_task_definition.this` and the `alb_dns_name` output from `s3://111766607077-dbservice-test-terraform-state/portal-backend/<env>/terraform.tfstate`, swaps in the new image, registers it and updates the service. It fails without printing anything if the state has plain-text env vars other than the three above, or secrets outside `portal-backend/<env>/app`.
 
-It runs as the IAM role `portal-backend-ecs-staging-deploy` via GitHub OIDC (environment `Staging`). That role can read only that state file (the current version), push to and pull from this ECR repo, register this family, update this service, and pass the execution role and the task role. ECR tags are immutable, so a re-run of the same commit reuses its image.
+It runs as the IAM role `portal-backend-ecs-<env>-deploy` (`deploy_role.tf`) via GitHub OIDC (environment `Staging` or `Production`). That role can read only that state file (the current version), push to and pull from this ECR repo, register this family, update this service, and pass the execution role and the task role. ECR tags are immutable, so a re-run of the same commit reuses its image.
 
 ## DNS
 

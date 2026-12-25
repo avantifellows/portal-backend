@@ -86,3 +86,9 @@ variable "cpu_target" {
   type    = number
   default = 50
 }
+
+variable "requests_per_task_target" {
+  type        = number
+  default     = 5000
+  description = "Requests a minute per task. One task handled about 10,000 (1,400 sign-ins) in the load test."
+}
