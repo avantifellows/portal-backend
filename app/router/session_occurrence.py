@@ -7,6 +7,7 @@ from settings import settings
 from models import SessionResponse
 from helpers import db_request_token
 from logger_config import get_logger
+from services.session_service import cached_session
 
 router = APIRouter(prefix="/session-occurrence", tags=["Session Occurrence"])
 session_db_url = settings.db_url + "/session/"
@@ -20,6 +21,34 @@ IST_OFFSET = timedelta(hours=5, minutes=30)
 
 def _ist_iso(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _fetch_session(session_id: str) -> dict:
+    try:
+        response = db_http.get(
+            session_db_url,
+            params={"session_id": session_id},
+            headers=db_request_token(),
+        )
+    except Exception as e:
+        logger.error(f"Failed to connect to session API: {type(e).__name__}")
+        raise HTTPException(
+            status_code=500, detail="Failed to connect to session service"
+        )
+
+    if response.status_code != 200:
+        logger.error(
+            f"Session API returned status {response.status_code} for session_id: {session_id}"
+        )
+        raise HTTPException(status_code=404, detail="Session ID does not exist!")
+
+    sessions = response.json()
+    if not isinstance(sessions, list) or len(sessions) == 0:
+        logger.error(f"No session data found for session_id: {session_id}")
+        raise HTTPException(status_code=404, detail="Session ID does not exist!")
+
+    logger.info(f"Retrieved session data for session {session_id}")
+    return sessions[0]
 
 
 @router.get("/", response_model=SessionResponse)
@@ -48,34 +77,7 @@ def get_session_occurrence_data(request: Request):
 
     logger.info("Searching for session {} ...".format(session_id))
 
-    # First check if session exists at all
-    try:
-        session_params = {"session_id": session_id}
-        session_response = db_http.get(
-            session_db_url,
-            params=session_params,
-            headers=db_request_token(),
-            timeout=60,
-        )
-    except Exception as e:
-        logger.error(f"Failed to connect to session API: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail="Failed to connect to session service"
-        )
-
-    if session_response.status_code != 200:
-        logger.error(
-            f"Session API returned status {session_response.status_code} for session_id: {session_id}"
-        )
-        raise HTTPException(status_code=404, detail="Session ID does not exist!")
-
-    session_data_list = session_response.json()
-    if not isinstance(session_data_list, list) or len(session_data_list) == 0:
-        logger.error(f"No session data found for session_id: {session_id}")
-        raise HTTPException(status_code=404, detail="Session ID does not exist!")
-
-    session_data = session_data_list[0]
-    logger.info(f"Retrieved session data for session {session_id}")
+    session_data = cached_session(session_id, lambda: _fetch_session(session_id))
 
     # Now check for active occurrences
     if session_data.get("platform") in LIVE_CLASS_PLATFORMS:
@@ -90,7 +92,6 @@ def get_session_occurrence_data(request: Request):
             session_occurrence_db_url,
             params=query_params,
             headers=db_request_token(),
-            timeout=60,
         )
     except Exception as e:
         logger.error(f"Failed to connect to session occurrence API: {str(e)}")

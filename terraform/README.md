@@ -5,24 +5,24 @@ ECS Fargate service for portal-backend behind the shared ALB (`af-load-balancer`
 ## Layout
 
 - `main.tf`, `backend.tf`, `variables.tf`, `outputs.tf`: provider, S3 backend (key given at init), inputs.
-- `ecr.tf`, `ecs.tf`, `alb.tf`, `security.tf`, `iam.tf`, `logs.tf`, `secrets.tf`: the AWS resources. The ALB, VPC and wildcard cert already exist; we only add a target group and a listener rule.
+- `ecr.tf`, `ecs.tf`, `alb.tf`, `security.tf`, `iam.tf`, `logs.tf`, `secrets.tf`, `dynamodb.tf`: the AWS resources. The ALB, VPC and wildcard cert already exist; we only add a target group and a listener rule.
 - `envs/staging.tfvars`, `envs/prod.tfvars`: non-secret values (hostname, listener priority, capacity).
 - `dns/`: a separate root that owns the Cloudflare CNAME for the hostname. Kept apart because pointing the name at the ALB is the cutover step.
 
 ## Secrets
 
-All app values are in one Secrets Manager secret per environment, `portal-backend/<env>/app`. It's a JSON object with one key per env var, and the container gets them as normal env vars (`secrets` in `ecs.tf`). Terraform creates only the empty secret, so the values never appear in state, plans or the task definition. Only `WEB_CONCURRENCY` and `AWS_DEFAULT_REGION` are plain `environment` entries.
+All app values are in one Secrets Manager secret per environment, `portal-backend/<env>/app`. It's a JSON object with one key per env var, and the container gets them as normal env vars (`secrets` in `ecs.tf`). Terraform creates only the empty secret, so the values never appear in state, plans or the task definition. Only `WEB_CONCURRENCY`, `AWS_DEFAULT_REGION` and `LOGIN_ATTEMPTS_TABLE` are plain `environment` entries.
 
-Keys (the list is `local.secret_keys` in `secrets.tf`): `JWT_SECRET_KEY`, `DB_SERVICE_URL`, `DB_SERVICE_TOKEN`, `SQS_ACCESS_KEY`, `SQS_SECRET_ACCESS_KEY`, `AWS_SQS_URL`, `OTP_SERVICE_URL`, `SASHAKT_API_URL`, `SASHAKT_WEBAPP_URL`, `SASHAKT_ADMIN_EMAIL`, `SASHAKT_ADMIN_PASSWORD`.
+Keys (the list is `local.secret_keys` in `secrets.tf`): `JWT_SECRET_KEY`, `DB_SERVICE_URL`, `DB_SERVICE_TOKEN`, `AWS_SQS_URL`, `OTP_SERVICE_URL`, `SASHAKT_API_URL`, `SASHAKT_WEBAPP_URL`, `SASHAKT_ADMIN_EMAIL`, `SASHAKT_ADMIN_PASSWORD`. There are no AWS keys: the app sends to SQS and counts failed logins in DynamoDB with its task role (`iam.tf`).
 
-The Lambda still gets the same values from GitHub secrets (environment `Staging` / `Production`; the SQS ones are repo-level). GitHub secrets can't be read back, so fill the secret from the Lambda for that environment. That also keeps `JWT_SECRET_KEY` the same, so tokens stay valid on both.
+The Lambda still gets the same values from GitHub secrets (environment `Staging` / `Production`). GitHub secrets can't be read back, so fill the secret from the Lambda for that environment. That also keeps `JWT_SECRET_KEY` the same, so tokens stay valid on both.
 
 ```sh
 umask 077
 aws lambda get-function-configuration --function-name PortalBackendStaging \
-  --query 'Environment.Variables.{JWT_SECRET_KEY:JWT_SECRET_KEY,DB_SERVICE_URL:DB_SERVICE_URL,DB_SERVICE_TOKEN:DB_SERVICE_TOKEN,SQS_ACCESS_KEY:SQS_ACCESS_KEY,SQS_SECRET_ACCESS_KEY:SQS_SECRET_ACCESS_KEY,AWS_SQS_URL:AWS_SQS_URL,OTP_SERVICE_URL:OTP_SERVICE_URL,SASHAKT_API_URL:SASHAKT_API_URL,SASHAKT_WEBAPP_URL:SASHAKT_WEBAPP_URL,SASHAKT_ADMIN_EMAIL:SASHAKT_ADMIN_EMAIL,SASHAKT_ADMIN_PASSWORD:SASHAKT_ADMIN_PASSWORD}' \
+  --query 'Environment.Variables.{JWT_SECRET_KEY:JWT_SECRET_KEY,DB_SERVICE_URL:DB_SERVICE_URL,DB_SERVICE_TOKEN:DB_SERVICE_TOKEN,AWS_SQS_URL:AWS_SQS_URL,OTP_SERVICE_URL:OTP_SERVICE_URL,SASHAKT_API_URL:SASHAKT_API_URL,SASHAKT_WEBAPP_URL:SASHAKT_WEBAPP_URL,SASHAKT_ADMIN_EMAIL:SASHAKT_ADMIN_EMAIL,SASHAKT_ADMIN_PASSWORD:SASHAKT_ADMIN_PASSWORD}' \
   > app.json
-jq -e 'length == 11 and all(.[]; type == "string" and length > 0)' app.json > /dev/null   # every key present and non-empty
+jq -e 'length == 9 and all(.[]; type == "string" and length > 0)' app.json > /dev/null   # every key present and non-empty
 aws secretsmanager put-secret-value --secret-id portal-backend/staging/app --secret-string file://app.json
 rm app.json
 ```
@@ -63,9 +63,9 @@ Tasks read the secret when they start. So until the redeploy, tasks started by a
 
 ## How the deploy workflow reads the task definition
 
-`deploy_ecs_staging.yml` has no `ecs:DescribeTaskDefinition`, because that permission can't be limited to one family and would expose every task definition in the account. Instead it reads `aws_ecs_task_definition.this` and the `alb_dns_name` output from `s3://111766607077-dbservice-test-terraform-state/portal-backend/staging/terraform.tfstate`, swaps in the new image, registers it and updates the service. It fails without printing anything if the state has plain-text env vars other than the two above, or secrets outside `portal-backend/staging/app`.
+`deploy_ecs_staging.yml` has no `ecs:DescribeTaskDefinition`, because that permission can't be limited to one family and would expose every task definition in the account. Instead it reads `aws_ecs_task_definition.this` and the `alb_dns_name` output from `s3://111766607077-dbservice-test-terraform-state/portal-backend/staging/terraform.tfstate`, swaps in the new image, registers it and updates the service. It fails without printing anything if the state has plain-text env vars other than the three above, or secrets outside `portal-backend/staging/app`.
 
-It runs as the IAM role `portal-backend-ecs-staging-deploy` via GitHub OIDC (environment `Staging`). That role can read only that state file (the current version), push to and pull from this ECR repo, register this family, update this service, and pass the execution role. ECR tags are immutable, so a re-run of the same commit reuses its image.
+It runs as the IAM role `portal-backend-ecs-staging-deploy` via GitHub OIDC (environment `Staging`). That role can read only that state file (the current version), push to and pull from this ECR repo, register this family, update this service, and pass the execution role and the task role. ECR tags are immutable, so a re-run of the same commit reuses its image.
 
 ## DNS
 

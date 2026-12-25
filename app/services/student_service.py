@@ -31,6 +31,7 @@ from services.user_service import get_user_by_email_and_phone
 from services.batch_service import get_batch_by_id
 from auth_group_classes import EnableStudents
 from services.auth_group_service import get_auth_group_for_session
+from services.login_attempts import too_many_dates
 from services.otp_service import OTP_OK, verify_otp
 from services.session_service import get_session_by_id
 from services.token_service import (
@@ -680,6 +681,12 @@ def verify_student_comprehensive(query_params: Dict[str, Any]) -> Dict[str, Any]
             f"Found {len(candidates)} student records for {student_id} - "
             "checking each against verification params"
         )
+
+    date_of_birth = query_params.get("date_of_birth")
+    account_id = (candidates[0][0].get("user") or {}).get("id")
+    if date_of_birth and too_many_dates(account_id, date_of_birth):
+        logger.warning(f"event=login_blocked student={student_id} user_id={account_id}")
+        return {**invalid_response, "too_many_attempts": True}
 
     student_record = None
     for candidate, skip_student_id_check in candidates:

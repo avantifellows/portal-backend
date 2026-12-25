@@ -16,8 +16,6 @@ locals {
     "JWT_SECRET_KEY",
     "DB_SERVICE_URL",
     "DB_SERVICE_TOKEN",
-    "SQS_ACCESS_KEY",
-    "SQS_SECRET_ACCESS_KEY",
     "AWS_SQS_URL",
     "OTP_SERVICE_URL",
     "SASHAKT_API_URL",

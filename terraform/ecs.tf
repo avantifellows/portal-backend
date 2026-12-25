@@ -18,6 +18,7 @@ resource "aws_ecs_task_definition" "this" {
   cpu                      = var.cpu
   memory                   = var.memory
   execution_role_arn       = aws_iam_role.task_execution.arn
+  task_role_arn            = aws_iam_role.task.arn
 
   container_definitions = jsonencode([
     {
@@ -29,6 +30,7 @@ resource "aws_ecs_task_definition" "this" {
       environment = [
         { name = "WEB_CONCURRENCY", value = var.web_concurrency },
         { name = "AWS_DEFAULT_REGION", value = var.aws_region },
+        { name = "LOGIN_ATTEMPTS_TABLE", value = aws_dynamodb_table.login_attempts.name },
       ]
 
       # Read from Secrets Manager when each task starts; the task definition holds only references.

@@ -1,3 +1,6 @@
+import threading
+import time
+
 from router import auth, sashakt, user_session
 
 
@@ -66,5 +69,19 @@ def test_sashakt_launch_uses_the_session_student(client, bearer, monkeypatch):
     assert {d["user_id"] for d in launched} == {"42"}
 
 
-def test_abtest_only_serves_ab_tests(client):
-    assert client.get("/abtest/", params={"id": "../abtests/1"}).status_code == 404
+def test_launch_is_not_held_up_by_attendance_logging(client, bearer, monkeypatch):
+    release = threading.Event()
+    monkeypatch.setattr(
+        auth.sqs_service, "send_message", lambda _: release.wait(timeout=10)
+    )
+    monkeypatch.setattr(auth, "LAUNCH_LOG_WAIT_SECONDS", 0.2)
+    body = {"audience": "quiz", "source": "gurukul-tests", "target": "abc"}
+    started = time.monotonic()
+    try:
+        # more launches than logging threads, so later ones only ever queue
+        for _ in range(10):
+            ok = client.post("/auth/launch-token", json=body, headers=bearer())
+            assert ok.status_code == 200 and ok.json()["access_token"]
+        assert time.monotonic() - started < 5
+    finally:
+        release.set()

@@ -16,6 +16,7 @@ from mapping import (
     USER_QUERY_PARAMS,
     states_for_auth_group,
 )
+from ttl_cache import TTLCache
 from services.school_mapping_constants import (
     GUJARAT_DISTRICT_SCHOOL_MAPPING,
     STATE_DISTRICT_ALLOWLISTS,
@@ -30,6 +31,8 @@ from services.token_service import (
 )
 
 logger = get_logger()
+
+_school_lists = TTLCache(ttl_seconds=30 * 60, maxsize=200)
 
 DB_SERVICE_MAX_PAGE_SIZE = 10_000
 
@@ -144,6 +147,14 @@ def _fetch_schools_for_states(
 
 
 def _get_all_schools(
+    query_params: Dict[str, Any], error_message: str
+) -> Optional[List[Dict[str, Any]]]:
+    """Every matching school. Shared by all callers for 30 minutes: read only."""
+    key = tuple(sorted((k, str(v)) for k, v in query_params.items()))
+    return _school_lists.get(key, lambda: _fetch_schools(query_params, error_message))
+
+
+def _fetch_schools(
     query_params: Dict[str, Any], error_message: str
 ) -> Optional[List[Dict[str, Any]]]:
     """Fetch every matching school page from DB Service."""

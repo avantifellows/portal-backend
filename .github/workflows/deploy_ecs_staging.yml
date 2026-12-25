@@ -94,9 +94,10 @@ jobs:
                   memory,
                   networkMode: .network_mode,
                   requiresCompatibilities: .requires_compatibilities,
-                  executionRoleArn: .execution_role_arn
+                  executionRoleArn: .execution_role_arn,
+                  taskRoleArn: .task_role_arn
                 }
-              | if ([.family, .cpu, .memory, .networkMode, .executionRoleArn] | all(. != null and . != ""))
+              | if ([.family, .cpu, .memory, .networkMode, .executionRoleArn, .taskRoleArn] | all(. != null and . != ""))
                    and (.containerDefinitions | length == 1)
                 then . else error("fields") end
             ' "$STATE" > "$OUT" 2> /dev/null; then
@@ -106,10 +107,10 @@ jobs:
           fi
 
           # Values must come only from Secrets Manager, never plain-text env.
-          if ! jq -e '[.containerDefinitions[0].environment[]?.name] - ["WEB_CONCURRENCY", "AWS_DEFAULT_REGION"] | length == 0' \
+          if ! jq -e '[.containerDefinitions[0].environment[]?.name] - ["WEB_CONCURRENCY", "AWS_DEFAULT_REGION", "LOGIN_ATTEMPTS_TABLE"] | length == 0' \
                "$OUT" > /dev/null 2>&1; then
             rm -f "$STATE" "$OUT"
-            echo "::error::The task definition in state has plain-text env vars besides WEB_CONCURRENCY/AWS_DEFAULT_REGION. Move them to the Secrets Manager secret (see terraform/README.md)."
+            echo "::error::The task definition in state has plain-text env vars besides WEB_CONCURRENCY/AWS_DEFAULT_REGION/LOGIN_ATTEMPTS_TABLE. Move them to the Secrets Manager secret (see terraform/README.md)."
             exit 1
           fi
           if ! jq -e --arg p "$SECRET_ARN_PREFIX" \

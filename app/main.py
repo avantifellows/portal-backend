@@ -7,7 +7,6 @@ from router import (
     school,
     sashakt,
     session_occurrence,
-    abtest,
     student,
     teacher,
     user_session,
@@ -87,7 +86,6 @@ app.include_router(group_session.router)
 app.include_router(school.router)
 app.include_router(sashakt.router)
 app.include_router(session_occurrence.router)
-app.include_router(abtest.router)
 app.include_router(student.router)
 app.include_router(teacher.router)
 app.include_router(candidate.router)
@@ -96,12 +94,12 @@ app.include_router(user.router)
 
 
 @app.get("/")
-def index():
+async def index():
     return "Welcome to Portal!"
 
 
 @app.get("/health")
-def health():
+async def health():
     return {"status": "ok"}
 
 
