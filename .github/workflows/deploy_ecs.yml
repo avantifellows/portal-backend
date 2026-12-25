@@ -34,7 +34,7 @@ env:
 jobs:
   deploy:
     name: Build and deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm # the tasks are ARM
     timeout-minutes: 20
     environment:
       name: ${{ inputs.github_environment }}
@@ -101,9 +101,10 @@ jobs:
                   networkMode: .network_mode,
                   requiresCompatibilities: .requires_compatibilities,
                   executionRoleArn: .execution_role_arn,
-                  taskRoleArn: .task_role_arn
+                  taskRoleArn: .task_role_arn,
+                  runtimePlatform: (.runtime_platform[0] | {cpuArchitecture: .cpu_architecture, operatingSystemFamily: .operating_system_family})
                 }
-              | if ([.family, .cpu, .memory, .networkMode, .executionRoleArn, .taskRoleArn] | all(. != null and . != ""))
+              | if ([.family, .cpu, .memory, .networkMode, .executionRoleArn, .taskRoleArn] + [.runtimePlatform.cpuArchitecture] | all(. != null and . != ""))
                    and (.containerDefinitions | length == 1)
                 then . else error("fields") end
             ' "$STATE" > "$OUT" 2> /dev/null; then

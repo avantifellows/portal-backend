@@ -14,7 +14,7 @@ RUN chmod -R a+rX /app
 RUN useradd --no-create-home appuser
 USER appuser
 
-ENV WEB_CONCURRENCY=4
+ENV WEB_CONCURRENCY=2
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
